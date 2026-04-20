@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — Study Planner{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Dashboard</h1>
+    <p class="subtitle">Welcome back, {{ username }}! Here's your study overview.</p>
+</div>
+
+<!-- Stats Cards -->
+<div class="stats-grid">
+    <div class="stat-card glass-card">
+        <div class="stat-icon blue">⏱️</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ today.total_study_hours }}</span>
+            <span class="stat-label">Hours Today</span>
+        </div>
+    </div>
+    <div class="stat-card glass-card">
+        <div class="stat-icon green">✅</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ task_counts.get('completed', 0) }}</span>
+            <span class="stat-label">Tasks Done</span>
+        </div>
+    </div>
+    <div class="stat-card glass-card">
+        <div class="stat-icon orange">📝</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ task_counts.get('pending', 0) + task_counts.get('in_progress', 0) }}</span>
+            <span class="stat-label">Active Tasks</span>
+        </div>
+    </div>
+    <div class="stat-card glass-card">
+        <div class="stat-icon purple">🎯</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ goals|length }}</span>
+            <span class="stat-label">Active Goals</span>
+        </div>
+    </div>
+</div>
+
+<!-- Main Content Grid -->
+<div class="dashboard-grid">
+    <!-- Upcoming Tasks -->
+    <div class="card glass-card">
+        <div class="card-header">
+            <h2>📋 Upcoming Tasks</h2>
+            <a href="/tasks" class="btn btn-sm">View All</a>
+        </div>
+        <div class="card-body">
+            {% if tasks %}
+            <ul class="task-list-mini">
+                {% for task in tasks %}
+                <li class="task-item-mini priority-{{ task.priority }}">
+                    <div class="task-info-mini">
+                        <span class="task-title-mini">{{ task.title }}</span>
+                        <span class="task-meta-mini">
+                            {{ task.subject or 'General' }} ·
+                            {% if task.deadline %}Due {{ task.deadline|format_date('%b %d') }}{% else %}No deadline{%
+                            endif
+                            %}
+                        </span>
+                    </div>
+                    <span class="priority-badge p{{ task.priority }}">P{{ task.priority }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="empty-state-mini">
+                <p>No upcoming tasks. <a href="/tasks">Add one!</a></p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Weekly Chart -->
+    <div class="card glass-card">
+        <div class="card-header">
+            <h2>📊 This Week</h2>
+            <a href="/analytics" class="btn btn-sm">Details</a>
+        </div>
+        <div class="card-body">
+            <canvas id="weeklyChart" height="200"></canvas>
+            <div class="weekly-stats">
+                <span><strong>{{ summary.total_study_hours }}h</strong> total</span>
+                <span><strong>{{ summary.total_tasks_completed }}</strong> tasks</span>
+                <span><strong>{{ summary.average_daily_minutes }}m</strong> avg/day</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Goals -->
+    <div class="card glass-card">
+        <div class="card-header">
+            <h2>🎯 Active Goals</h2>
+            <a href="/goals" class="btn btn-sm">View All</a>
+        </div>
+        <div class="card-body">
+            {% if goals %}
+            {% for goal in goals[:3] %}
+            <div class="goal-mini">
+                <div class="goal-mini-header">
+                    <span>{{ goal.title }}</span>
+                    <span class="goal-pct">{{ goal.progress_percentage }}%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: {{ goal.progress_percentage }}%"></div>
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="empty-state-mini">
+                <p>No goals yet. <a href="/goals">Set one!</a></p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const dailyData = {{ summary.daily_breakdown| tojson }};
+    const ctx = document.getElementById('weeklyChart');
+    if (ctx) {
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: dailyData.map(d => d.day),
+                datasets: [{
+                    label: 'Study Hours',
+                    data: dailyData.map(d => d.study_hours),
+                    backgroundColor: 'rgba(99, 102, 241, 0.7)',
+                    borderColor: 'rgba(99, 102, 241, 1)',
+                    borderWidth: 1,
+                    borderRadius: 6,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+                    x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

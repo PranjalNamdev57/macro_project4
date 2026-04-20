@@ -1,0 +1,182 @@
+{% extends 'base.html' %}
+{% block title %}Pomodoro Timer — Study Planner{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>⏱️ Pomodoro Timer</h1>
+    <p class="subtitle">Stay focused with the Pomodoro technique</p>
+</div>
+
+<div class="timer-container">
+    <div class="timer-card glass-card">
+        <!-- Timer Mode Tabs -->
+        <div class="timer-tabs">
+            <button class="timer-tab active" onclick="setTimerMode('work', this)">Work (25m)</button>
+            <button class="timer-tab" onclick="setTimerMode('break', this)">Break (5m)</button>
+            <button class="timer-tab" onclick="setTimerMode('long_break', this)">Long Break (15m)</button>
+        </div>
+
+        <!-- Timer Display -->
+        <div class="timer-display">
+            <svg class="timer-ring" viewBox="0 0 200 200">
+                <circle class="timer-ring-bg" cx="100" cy="100" r="90" />
+                <circle class="timer-ring-progress" id="timerRing" cx="100" cy="100" r="90" />
+            </svg>
+            <div class="timer-text">
+                <span id="timerMinutes">25</span>:<span id="timerSeconds">00</span>
+            </div>
+        </div>
+
+        <!-- Timer Controls -->
+        <div class="timer-controls">
+            <button class="btn btn-primary btn-large" id="startBtn" onclick="toggleTimer()">▶ Start</button>
+            <button class="btn btn-ghost" onclick="resetTimer()">↺ Reset</button>
+        </div>
+
+        <!-- Task Selector -->
+        <div class="timer-task-select">
+            <label for="timerTask">Link to task (optional):</label>
+            <select id="timerTask">
+                <option value="">— Free Study —</option>
+                {% for task in tasks %}
+                <option value="{{ task.id }}">{{ task.title }} ({{ task.subject or 'General' }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Session Counter -->
+        <div class="session-counter">
+            <span>Sessions completed today: <strong id="sessionCount">0</strong></span>
+        </div>
+    </div>
+
+    <!-- Today's Sessions -->
+    <div class="card glass-card sessions-log">
+        <div class="card-header">
+            <h2>📝 Today's Sessions</h2>
+        </div>
+        <div class="card-body" id="sessionsLog">
+            <p class="empty-state-mini">Loading sessions...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let timerInterval = null;
+    let totalSeconds = 25 * 60;
+    let remainingSeconds = totalSeconds;
+    let isRunning = false;
+    let currentMode = 'work';
+
+    const circumference = 2 * Math.PI * 90;
+
+    function setTimerMode(mode, btn) {
+        currentMode = mode;
+        document.querySelectorAll('.timer-tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+
+        if (mode === 'work') totalSeconds = 25 * 60;
+        else if (mode === 'break') totalSeconds = 5 * 60;
+        else totalSeconds = 15 * 60;
+
+        resetTimer();
+    }
+
+    function updateDisplay() {
+        const mins = Math.floor(remainingSeconds / 60);
+        const secs = remainingSeconds % 60;
+        document.getElementById('timerMinutes').textContent = String(mins).padStart(2, '0');
+        document.getElementById('timerSeconds').textContent = String(secs).padStart(2, '0');
+
+        // Update ring
+        const progress = remainingSeconds / totalSeconds;
+        const ring = document.getElementById('timerRing');
+        ring.style.strokeDasharray = circumference;
+        ring.style.strokeDashoffset = circumference * (1 - progress);
+    }
+
+    function toggleTimer() {
+        if (isRunning) {
+            clearInterval(timerInterval);
+            isRunning = false;
+            document.getElementById('startBtn').textContent = '▶ Start';
+        } else {
+            isRunning = true;
+            document.getElementById('startBtn').textContent = '⏸ Pause';
+            timerInterval = setInterval(() => {
+                remainingSeconds--;
+                updateDisplay();
+                if (remainingSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    isRunning = false;
+                    document.getElementById('startBtn').textContent = '▶ Start';
+                    timerComplete();
+                }
+            }, 1000);
+        }
+    }
+
+    function resetTimer() {
+        clearInterval(timerInterval);
+        isRunning = false;
+        remainingSeconds = totalSeconds;
+        document.getElementById('startBtn').textContent = '▶ Start';
+        updateDisplay();
+    }
+
+    async function timerComplete() {
+        // Play sound / notification
+        try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgipuXgWQwIFJ9k5WEaTkqSHSHjoN0XE9OapqmpIljNSdRb42Yi3llT0hVdJWbi3VbSkxbd5yghWQ+MkVngZOOgnt1cHF0eIOLh3pqXVhfb355c21rbnV+gX97eXp+').play(); } catch (e) { }
+
+        if (currentMode === 'work') {
+            // Log the session
+            const taskId = document.getElementById('timerTask').value;
+            const duration = totalSeconds / 60;
+            await fetch('/api/sessions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    task_id: taskId || null,
+                    duration_minutes: duration,
+                    session_type: 'pomodoro'
+                })
+            });
+            loadSessions();
+            const count = document.getElementById('sessionCount');
+            count.textContent = parseInt(count.textContent) + 1;
+            alert(`Great work! ${duration}-minute Pomodoro session completed! 🎉`);
+        } else {
+            alert('Break is over! Ready for the next session? 💪');
+        }
+    }
+
+    async function loadSessions() {
+        const res = await fetch('/api/sessions/today');
+        const sessions = await res.json();
+        const log = document.getElementById('sessionsLog');
+
+        if (sessions.length === 0) {
+            log.innerHTML = '<p class="empty-state-mini">No sessions today yet. Start a Pomodoro!</p>';
+            return;
+        }
+
+        document.getElementById('sessionCount').textContent = sessions.filter(s => s.session_type === 'pomodoro').length;
+
+        log.innerHTML = sessions.map(s => `
+        <div class="session-item">
+            <span class="session-type">${s.session_type === 'pomodoro' ? '🍅' : '📖'}</span>
+            <span class="session-info">
+                <strong>${s.task_title}</strong>
+                <small>${s.duration_minutes}m · ${s.start_time.split(' ')[1] || ''}</small>
+            </span>
+        </div>
+    `).join('');
+    }
+
+    // Initialize
+    updateDisplay();
+    loadSessions();
+</script>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block title %}Goals — Study Planner{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🎯 Goals</h1>
+    <button class="btn btn-primary" onclick="openModal('goalModal')">+ New Goal</button>
+</div>
+
+<div class="goals-grid">
+    {% for goal in goals %}
+    <div class="goal-card glass-card">
+        <div class="goal-header">
+            <h3>{{ goal.title }}</h3>
+            <span class="status-badge {{ goal.status }}">{{ goal.status|title }}</span>
+        </div>
+        {% if goal.description %}
+        <p class="goal-desc">{{ goal.description }}</p>
+        {% endif %}
+        <div class="goal-progress-section">
+            <div class="goal-stats">
+                <span>{{ goal.current_hours }}h / {{ goal.target_hours }}h</span>
+                <span class="goal-pct">{{ goal.progress_percentage }}%</span>
+            </div>
+            <div class="progress-bar large">
+                <div class="progress-fill {% if goal.progress_percentage >= 100 %}complete{% endif %}"
+                    style="width: {{ goal.progress_percentage }}%"></div>
+            </div>
+        </div>
+        {% if goal.deadline %}
+        <div class="goal-deadline">📅 Deadline: {{ goal.deadline }}</div>
+        {% endif %}
+        <div class="goal-actions">
+            <button class="btn btn-sm btn-accent" onclick="addHoursPrompt({{ goal.id }})">+ Add Hours</button>
+            <button class="btn-icon" onclick='editGoal({{ goal.to_dict()|tojson }})'>✏️</button>
+            <button class="btn-icon danger" onclick="deleteGoal({{ goal.id }})">🗑️</button>
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state glass-card" style="grid-column: 1/-1;">
+        <span class="empty-icon">🎯</span>
+        <h3>No goals yet</h3>
+        <p>Set your first study goal to track your progress!</p>
+        <button class="btn btn-primary" onclick="openModal('goalModal')">+ Create Goal</button>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Goal Modal -->
+<div class="modal-overlay" id="goalModal">
+    <div class="modal glass-card">
+        <div class="modal-header">
+            <h2 id="goalModalTitle">New Goal</h2>
+            <button class="modal-close" onclick="closeModal('goalModal')">✕</button>
+        </div>
+        <form id="goalForm" onsubmit="saveGoal(event)">
+            <input type="hidden" id="goalId" value="">
+            <div class="form-group">
+                <label for="goalTitle">Goal Title</label>
+                <input type="text" id="goalTitle" placeholder="e.g. Master Linear Algebra" required>
+            </div>
+            <div class="form-group">
+                <label for="goalDesc">Description</label>
+                <textarea id="goalDesc" rows="2" placeholder="Optional details..."></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="goalTargetHours">Target Hours</label>
+                    <input type="number" id="goalTargetHours" value="10" min="1" max="1000" step="0.5">
+                </div>
+                <div class="form-group">
+                    <label for="goalDeadline">Deadline</label>
+                    <input type="date" id="goalDeadline">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('goalModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Goal</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+        document.getElementById('goalForm').reset();
+        document.getElementById('goalId').value = '';
+        document.getElementById('goalModalTitle').textContent = 'New Goal';
+    }
+
+    async function saveGoal(e) {
+        e.preventDefault();
+        const id = document.getElementById('goalId').value;
+        const data = {
+            title: document.getElementById('goalTitle').value,
+            description: document.getElementById('goalDesc').value,
+            target_hours: document.getElementById('goalTargetHours').value,
+            deadline: document.getElementById('goalDeadline').value || null,
+        };
+        const url = id ? `/api/goals/${id}` : '/api/goals';
+        const method = id ? 'PUT' : 'POST';
+        const res = await fetch(url, {
+            method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+        });
+        if (res.ok) location.reload();
+        else alert('Error saving goal');
+    }
+
+    function editGoal(goal) {
+        document.getElementById('goalId').value = goal.id;
+        document.getElementById('goalTitle').value = goal.title;
+        document.getElementById('goalDesc').value = goal.description || '';
+        document.getElementById('goalTargetHours').value = goal.target_hours;
+        if (goal.deadline) document.getElementById('goalDeadline').value = goal.deadline;
+        document.getElementById('goalModalTitle').textContent = 'Edit Goal';
+        openModal('goalModal');
+    }
+
+    async function deleteGoal(id) {
+        if (!confirm('Delete this goal?')) return;
+        const res = await fetch(`/api/goals/${id}`, { method: 'DELETE' });
+        if (res.ok) location.reload();
+    }
+
+    async function addHoursPrompt(id) {
+        const hours = prompt('Enter hours to add:', '1');
+        if (hours === null) return;
+        const res = await fetch(`/api/goals/${id}/add-hours`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hours: parseFloat(hours) })
+        });
+        if (res.ok) location.reload();
+        else alert('Error adding hours');
+    }
+</script>
+{% endblock %}
