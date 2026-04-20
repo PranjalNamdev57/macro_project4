@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+
+{% block title %}Semester Schedule - Study Planner{% endblock %}
+
+{% block head %}
+<style>
+    /* Specific inline styles for schedule calendar that enhance the global CSS */
+    .schedule-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+    }
+
+    .add-course-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 0.75rem 1.5rem;
+        border-radius: 50px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 4px 15px rgba(118, 75, 162, 0.3);
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .add-course-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(118, 75, 162, 0.4);
+    }
+
+    .timetable-wrapper {
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(10px);
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+        padding: 2rem;
+        overflow-x: auto;
+    }
+
+    .timetable {
+        display: grid;
+        grid-template-columns: 80px repeat(7, 1fr);
+        grid-template-rows: 50px repeat(14, 60px);
+        /* 8AM to 9PM */
+        gap: 1px;
+        background: #eef2f5;
+        border: 1px solid #e1e8ed;
+        border-radius: 12px;
+        min-width: 800px;
+        position: relative;
+    }
+
+    .time-label-col {
+        grid-column: 1;
+        background: #f8fafc;
+        border-right: 1px solid #e1e8ed;
+        border-radius: 12px 0 0 12px;
+    }
+
+    .day-header {
+        background: #f8fafc;
+        text-align: center;
+        padding: 1rem 0;
+        font-weight: 700;
+        color: #475569;
+        border-bottom: 2px solid #e2e8f0;
+        text-transform: uppercase;
+        font-size: 0.85rem;
+        letter-spacing: 0.05em;
+    }
+
+    .day-header.monday {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .day-header.tuesday {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
+    .day-header.wednesday {
+        grid-column: 4;
+        grid-row: 1;
+    }
+
+    .day-header.thursday {
+        grid-column: 5;
+        grid-row: 1;
+    }
+
+    .day-header.friday {
+        grid-column: 6;
+        grid-row: 1;
+    }
+
+    .day-header.saturday {
+        grid-column: 7;
+        grid-row: 1;
+    }
+
+    .day-header.sunday {
+        grid-column: 8;
+        grid-row: 1;
+    }
+
+    .time-slot-label {
+        text-align: right;
+        padding-right: 10px;
+        font-size: 0.75rem;
+        color: #94a3b8;
+        position: relative;
+        top: -10px;
+    }
+
+    /* Grid lines */
+    .grid-cell {
+        background: white;
+        border-bottom: 1px dashed #f1f5f9;
+        border-right: 1px dashed #f1f5f9;
+    }
+
+    .class-card {
+        margin: 4px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-size: 0.85rem;
+        color: white;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        overflow: hidden;
+        position: relative;
+        z-index: 10;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .class-card:hover {
+        transform: scale(1.02);
+        box-shadow: 0 8px 15px rgba(0, 0, 0, 0.15);
+        z-index: 20;
+    }
+
+    .class-title {
+        font-weight: 700;
+        margin-bottom: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .class-details {
+        font-size: 0.7rem;
+        opacity: 0.9;
+    }
+
+    .delete-btn {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        background: rgba(255, 255, 255, 0.2);
+        border: none;
+        color: white;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.2s;
+    }
+
+    .class-card:hover .delete-btn {
+        opacity: 1;
+    }
+
+    .delete-btn:hover {
+        background: rgba(255, 255, 255, 0.5);
+    }
+
+    /* Modal Styles */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(5px);
+    }
+
+    .modal-content {
+        background-color: white;
+        margin: 5% auto;
+        padding: 30px;
+        border-radius: 24px;
+        width: 500px;
+        max-width: 90%;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+        animation: modalFadeIn 0.3s ease-out;
+    }
+
+    @keyframes modalFadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .close-modal {
+        color: #94a3b8;
+        float: right;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    .close-modal:hover {
+        color: #0f172a;
+    }
+
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+
+    .form-group label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+        color: #334155;
+    }
+
+    .form-control {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        transition: border-color 0.2s;
+        font-family: 'Inter', sans-serif;
+    }
+
+    .form-control:focus {
+        border-color: #667eea;
+        outline: none;
+    }
+
+    .color-picker-wrapper {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+
+    .color-picker {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        overflow: hidden;
+    }
+
+    .color-picker::-webkit-color-swatch-wrapper {
+        padding: 0;
+    }
+
+    .color-picker::-webkit-color-swatch {
+        border: none;
+        border-radius: 50%;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 1rem;
+        width: 100%;
+        border-radius: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        margin-top: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="schedule-header">
+    <div>
+        <h1 style="margin:0; font-size: 2.5rem; color: #1e293b; letter-spacing: -0.05em;">My Semester</h1>
+        <p style="color: #64748b; margin-top: 0.5rem;">Plan your week and visualize your classes</p>
+    </div>
+    <button class="add-course-btn" onclick="document.getElementById('addCourseModal').style.display='block'">
+        + Add Class
+    </button>
+</div>
+
+<!-- Flash Messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+{% for category, message in messages %}
+<div class="alert alert-{{ category }}"
+    style="padding: 1rem; background: #dcfce7; color: #166534; border-radius: 10px; margin-bottom: 1rem;">
+    {{ message }}
+</div>
+{% endfor %}
+{% endif %}
+{% endwith %}
+
+<div class="timetable-wrapper">
+    <div class="timetable">
+        <!-- Headers -->
+        <div class="day-header"></div>
+        <div class="day-header monday">Monday</div>
+        <div class="day-header tuesday">Tuesday</div>
+        <div class="day-header wednesday">Wednesday</div>
+        <div class="day-header thursday">Thursday</div>
+        <div class="day-header friday">Friday</div>
+        <div class="day-header saturday">Saturday</div>
+        <div class="day-header sunday">Sunday</div>
+
+        <!-- Time Slots and Grid Cells -->
+        <!-- Hours from 8:00 (row 2) to 21:00 (row 15) -->
+        {% for hour in range(8, 22) %}
+        {% set row = loop.index + 1 %}
+        <div class="time-slot-label" style="grid-column: 1; grid-row: {{ row }};">
+            {{ format_time_label(hour) }}
+        </div>
+
+        {% for day_col in range(2, 9) %}
+        <div class="grid-cell" style="grid-column: {{ day_col }}; grid-row: {{ row }};"></div>
+        {% endfor %}
+        {% endfor %}
+
+        <!-- Render Classes -->
+        {% set days_map = {'Monday': 2, 'Tuesday': 3, 'Wednesday': 4, 'Thursday': 5, 'Friday': 6, 'Saturday': 7,
+        'Sunday': 8} %}
+
+        {% for day, classes in schedule_grid.items() %}
+        {% set col = days_map[day] %}
+
+        {% for c in classes %}
+        <!-- Calculate row position based on start time -->
+        {% set start_parts = c.start_time.split(':') %}
+        {% set start_hour = start_parts[0] | int %}
+        {% set start_min = start_parts[1] | int %}
+
+        {% set end_parts = c.end_time.split(':') %}
+        {% set end_hour = end_parts[0] | int %}
+        {% set end_min = end_parts[1] | int %}
+
+        <!-- Mapping 8:00 to row 2. So hour 8 -> row 2. Formula: row = hour - 8 + 2 -->
+        {% if start_hour >= 8 and start_hour <= 21 %} {% set start_row=start_hour - 6 %} {% set end_row=end_hour - 6 %}
+            <!-- For partial hours (grid handles integer row spans natively, this is a simple approximation) -->
+            {% set row_span = end_row - start_row %}
+            {% if row_span < 1 %}{% set row_span=1 %}{% endif %} <!-- We use CSS variables to handle the exact
+                positioning if possible, or just snap to grid -->
+                <div class="class-card"
+                    style="grid-column: {{ col }}; grid-row: {{ start_row }} / span {{ row_span }}; background-color: {{ c.color_code }}; margin-top: {{ (start_min / 60) * 60 }}px;">
+                    <form action="/schedule/delete_course/{{ c.course_id }}" method="POST"
+                        onsubmit="return confirm('Remove this class?');">
+                        <button type="submit" class="delete-btn">×</button>
+                    </form>
+                    <div class="class-title">{{ c.title }}</div>
+                    <div class="class-details">
+                        {% if c.code %}{{ c.code }} • {% endif %}
+                        {{ c.start_time }} - {{ c.end_time }}
+                        {% if c.location %}<br>📍 {{ c.location }}{% endif %}
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+                {% endfor %}
+    </div>
+</div>
+
+<!-- Add Course Modal -->
+<div id="addCourseModal" class="modal">
+    <div class="modal-content">
+        <span class="close-modal"
+            onclick="document.getElementById('addCourseModal').style.display='none'">&times;</span>
+        <h2 style="margin-top:0; margin-bottom: 1.5rem; color: #1e293b;">Add New Class</h2>
+
+        <form action="/schedule/add_course" method="POST">
+            <div class="form-group">
+                <label>Course Title</label>
+                <input type="text" name="title" class="form-control" placeholder="e.g. Macroeconomics" required>
+            </div>
+
+            <div style="display: flex; gap: 1rem;">
+                <div class="form-group" style="flex: 1;">
+                    <label>Course Code (Opt)</label>
+                    <input type="text" name="code" class="form-control" placeholder="e.g. ECON 101">
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label>Location (Opt)</label>
+                    <input type="text" name="location" class="form-control" placeholder="e.g. Room 4B">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Day of Week</label>
+                <select name="day_of_week" class="form-control" required>
+                    <option value="Monday">Monday</option>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                    <option value="Sunday">Sunday</option>
+                </select>
+            </div>
+
+            <div style="display: flex; gap: 1rem;">
+                <div class="form-group" style="flex: 1;">
+                    <label>Start Time</label>
+                    <input type="time" name="start_time" class="form-control" required>
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label>End Time</label>
+                    <input type="time" name="end_time" class="form-control" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Color Coding</label>
+                <div class="color-picker-wrapper">
+                    <input type="color" name="color_code" class="color-picker" value="#667eea">
+                    <span style="font-size: 0.85rem; color: #64748b;">Pick an attractive color for this class on the
+                        grid</span>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-primary">Add to Schedule</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Close modal when clicking outside
+    window.onclick = function (event) {
+        if (event.target == document.getElementById('addCourseModal')) {
+            document.getElementById('addCourseModal').style.display = "none";
+        }
+    }
+</script>
+{% endblock %}

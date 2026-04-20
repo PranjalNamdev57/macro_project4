@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Study Planner - Plan, Track, and Optimize Your Study Sessions">
     <title>{% block title %}Study Planner{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     {% block head %}{% endblock %}
 </head>
+
 <body>
     {% if session.get('user_id') %}
     <nav class="sidebar" id="sidebar">
@@ -22,20 +25,23 @@
         </div>
         <ul class="nav-links">
             <li><a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">
-                <span class="nav-icon">🏠</span><span>Dashboard</span>
-            </a></li>
+                    <span class="nav-icon">🏠</span><span>Dashboard</span>
+                </a></li>
             <li><a href="/tasks" class="nav-link {% if request.path == '/tasks' %}active{% endif %}">
-                <span class="nav-icon">📋</span><span>Tasks</span>
-            </a></li>
+                    <span class="nav-icon">📋</span><span>Tasks</span>
+                </a></li>
             <li><a href="/goals" class="nav-link {% if request.path == '/goals' %}active{% endif %}">
-                <span class="nav-icon">🎯</span><span>Goals</span>
-            </a></li>
+                    <span class="nav-icon">🎯</span><span>Goals</span>
+                </a></li>
+            <li><a href="/schedule" class="nav-link {% if request.path == '/schedule' %}active{% endif %}">
+                    <span class="nav-icon">📅</span><span>Schedule</span>
+                </a></li>
             <li><a href="/timer" class="nav-link {% if request.path == '/timer' %}active{% endif %}">
-                <span class="nav-icon">⏱️</span><span>Pomodoro</span>
-            </a></li>
+                    <span class="nav-icon">⏱️</span><span>Pomodoro</span>
+                </a></li>
             <li><a href="/analytics" class="nav-link {% if request.path == '/analytics' %}active{% endif %}">
-                <span class="nav-icon">📊</span><span>Analytics</span>
-            </a></li>
+                    <span class="nav-icon">📊</span><span>Analytics</span>
+                </a></li>
         </ul>
         <div class="sidebar-footer">
             <div class="user-info">
@@ -54,4 +60,5 @@
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>
+
 </html>

@@ -32,12 +32,23 @@ def create_app():
             return value.strftime(fmt)
         return str(value)
 
+    @app.context_processor
+    def inject_time_helpers():
+        def format_time_label(hour):
+            if hour == 12: return "12 PM"
+            if hour > 12: return f"{hour - 12} PM"
+            return f"{hour} AM"
+        return dict(format_time_label=format_time_label)
+
+    from routes.schedule_routes import schedule_bp
+
     # Register blueprints
     app.register_blueprint(auth_bp)
     app.register_blueprint(task_bp)
     app.register_blueprint(goal_bp)
     app.register_blueprint(session_bp)
     app.register_blueprint(analytics_bp)
+    app.register_blueprint(schedule_bp)
 
     # Root redirect
     @app.route('/')
